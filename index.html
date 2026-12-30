@@ -390,7 +390,7 @@ dialog { border:0; border-radius:14px; padding:22px; width:min(430px,92vw); colo
     }
     pon(estado, texto) { this.estado = estado; this.alCambiar(estado, texto || ""); }
     recibe(ficha, vista) { // solo vale lo que llega por la conexión de ahora
-      if (ficha !== this.ficha || this.estado !== "conectado") return;
+      if (ficha !== this.ficha || (this.estado !== "conectado" && !(vista && vista.byteLength >= 20))) return;
       const t = this.ahora(), larga = vista && vista.byteLength >= 20;
       if (larga) { const h = huella(vista); if (h === this.vista) return; this.vista = h; if (/^(0,?)+$/.test(h)) return; } // cada disparo cambia el número de orden: si todo es igual, es la misma
       const mm = leer(vista);
@@ -440,7 +440,7 @@ dialog { border:0; border-radius:14px; padding:22px; width:min(430px,92vw); colo
         this.canal = c;
         c.addEventListener("characteristicvaluechanged", (this.oye = (ev) => this.recibe(ficha, ev.target.value)));
         await c.startNotifications(); vigente();
-        await this.espera(400); vigente(); // al conectar puede repetir la medida anterior
+        if (c.uuid !== MEDIDA_NUEVA) { await this.espera(400); vigente(); } // al conectar puede repetir la medida anterior
         if (!aparato.gatt.connected) throw new Error("se ha ido");
       };
       let reloj;
