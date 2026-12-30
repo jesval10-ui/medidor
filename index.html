@@ -371,7 +371,10 @@ dialog { border:0; border-radius:14px; padding:22px; width:min(430px,92vw); colo
 // Conexión con el Leica DISTO por Bluetooth. Avisa de cada medida en milímetros.
 (function (raiz) {
   "use strict";
-  const SERVICIO = "3ab10100-f831-4395-b29d-570977d5bf94", MEDIDA = "3ab10101-f831-4395-b29d-570977d5bf94";
+  const SERVICIO = "3ab10100-f831-4395-b29d-570977d5bf94", MEDIDA = "3ab10101-f831-4395-b29d-570977d5bf94", MEDIDA_NUEVA = "3ab1010d-f831-4395-b29d-570977d5bf94";
+  // D2 antiguo: MEDIDA, 4 bytes. D2G, X3, X4: MEDIDA_NUEVA, 20 bytes: metros (0-3), inclinación (4-7) y número de orden (18).
+  // Los modelos nuevos solo hablan con aparatos vinculados: la primera lectura hace que la tablet lo pida.
+  const huella = (v) => Array.from(new Uint8Array(v.buffer, v.byteOffset, v.byteLength)).join();
 
   // El medidor manda los metros en 4 bytes (número decimal, el byte bajo primero).
   function leer(vista) {
@@ -381,16 +384,18 @@ dialog { border:0; border-radius:14px; padding:22px; width:min(430px,92vw); colo
 
   class Leica {
     constructor({ alMedir, alCambiar, bluetooth, ahora, espera, limite }) {
-      Object.assign(this, { alMedir, alCambiar, bt: bluetooth || (raiz.navigator && raiz.navigator.bluetooth), ahora: ahora || (() => Date.now()), espera: espera || ((ms) => new Promise((r) => setTimeout(r, ms))), limite: limite || 15000 });
+      Object.assign(this, { alMedir, alCambiar, bt: bluetooth || (raiz.navigator && raiz.navigator.bluetooth), ahora: ahora || (() => Date.now()), espera: espera || ((ms) => new Promise((r) => setTimeout(r, ms))), limite: limite || 40000 });
       this.aparato = null; this.estado = "suelto"; this.intento = 0; this.ficha = null; this.solo = false;
       this.seFue = (ev) => { if (this.estado === "conectado" && (!ev || !ev.target || ev.target === this.aparato)) this.vuelve(); };
     }
     pon(estado, texto) { this.estado = estado; this.alCambiar(estado, texto || ""); }
     recibe(ficha, vista) { // solo vale lo que llega por la conexión de ahora
       if (ficha !== this.ficha || this.estado !== "conectado") return;
-      const t = this.ahora(), mm = leer(vista);
+      const t = this.ahora(), larga = vista && vista.byteLength >= 20;
+      if (larga) { const h = huella(vista); if (h === this.vista) return; this.vista = h; if (/^(0,?)+$/.test(h)) return; } // cada disparo cambia el número de orden: si todo es igual, es la misma
+      const mm = leer(vista);
       if (mm === null) return this.alMedir(null);
-      if (this.antes && this.antes.mm === mm && t - this.antes.t < 250) return; // el mismo aviso dos veces
+      if (!larga && this.antes && this.antes.mm === mm && t - this.antes.t < 250) return; // el mismo aviso dos veces
       this.antes = { mm, t };
       this.alMedir(mm);
     }
@@ -414,7 +419,11 @@ dialog { border:0; border-radius:14px; padding:22px; width:min(430px,92vw); colo
       d.addEventListener("gattserverdisconnected", this.seFue);
       const turno = this.intento;
       this.pon("conectando");
-      try { await this.enlaza(); } catch (e) { if (turno === this.intento) this.pon("suelto", "No he podido conectar. Enciende el Bluetooth del medidor y prueba otra vez."); }
+      for (let i = 0; i < 3; i++) { // al vincular por primera vez es normal que el primer intento se corte
+        try { await this.enlaza(); return; } catch (e) { if (turno !== this.intento) return; }
+        if (i < 2) { await this.espera(2500); if (turno !== this.intento) return; }
+      }
+      this.pon("suelto", "No he podido conectar. Mira que el medidor esté encendido y, si la tablet pide vincularlo, acepta.");
     }
     async enlaza() { // un intento, con tiempo máximo
       this.cierraCanal();
@@ -423,7 +432,11 @@ dialog { border:0; border-radius:14px; padding:22px; width:min(430px,92vw); colo
       const pasos = async () => {
         const s = await aparato.gatt.connect(); vigente();
         const serv = await s.getPrimaryService(SERVICIO); vigente();
-        const c = await serv.getCharacteristic(MEDIDA); vigente();
+        let c;
+        try { c = await serv.getCharacteristic(MEDIDA_NUEVA); } catch (e) { if (e && e.name !== "NotFoundError") throw e; c = await serv.getCharacteristic(MEDIDA); }
+        vigente();
+        this.vista = null;
+        if (c.uuid === MEDIDA_NUEVA) { const v = await c.readValue(); vigente(); this.vista = huella(v); } // lo último que midió antes de conectar no cuenta
         this.canal = c;
         c.addEventListener("characteristicvaluechanged", (this.oye = (ev) => this.recibe(ficha, ev.target.value)));
         await c.startNotifications(); vigente();
@@ -457,7 +470,7 @@ dialog { border:0; border-radius:14px; padding:22px; width:min(430px,92vw); colo
       this.aparato = null;
     }
   }
-  const M = { Leica, leer, SERVICIO, MEDIDA };
+  const M = { Leica, leer, SERVICIO, MEDIDA, MEDIDA_NUEVA };
   if (typeof module !== "undefined" && module.exports) { raiz.Nucleo = require("./nucleo.js"); module.exports = M; } else raiz.LeicaDisto = M;
 })(typeof self !== "undefined" ? self : globalThis);
 </script>
@@ -686,6 +699,6 @@ dialog { border:0; border-radius:14px; padding:22px; width:min(430px,92vw); colo
   window.__medidor = { entra, leica, puntos: () => enPantalla }; // para las pruebas
 })();
 </script>
-<script>if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js"); if (navigator.storage && navigator.storage.persist) navigator.storage.persist();</script>
+<script>if ("serviceWorker" in navigator && location.hostname.endsWith("github.io")) navigator.serviceWorker.register("sw.js"); if (navigator.storage && navigator.storage.persist) navigator.storage.persist();</script>
 </body>
 </html>
