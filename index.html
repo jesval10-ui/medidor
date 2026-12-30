@@ -1,0 +1,691 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#14211f">
+<title>Medidor</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icono-192.png">
+<style>
+:root { --fondo:#f3f5f1; --tinta:#14211f; --suave:#5b6a66; --linea:#d3dad4; --papel:#fff; --verde:#0c6b58; --claro:#dcefe8; --naranja:#c2480c; --rojo:#a3261b; }
+* { box-sizing:border-box; }
+[hidden] { display:none !important; }
+html,body { height:100%; margin:0; }
+body { display:flex; flex-direction:column; font:17px/1.45 system-ui,Roboto,sans-serif; background:var(--fondo); color:var(--tinta); overscroll-behavior:none; -webkit-tap-highlight-color:transparent; }
+header { display:flex; align-items:center; gap:12px; padding:10px 16px; background:var(--tinta); color:#fff; }
+h1 { font-size:21px; margin:0; flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+h2 { font-size:21px; margin:0 0 8px; }
+p { margin:0 0 10px; }
+button { font:inherit; font-weight:600; min-height:50px; padding:8px 14px; border:1px solid var(--linea); border-radius:10px; background:var(--papel); color:var(--tinta); cursor:pointer; touch-action:manipulation; }
+button:disabled { opacity:.45; }
+button:focus-visible,input:focus-visible { outline:3px solid #2f8fd6; outline-offset:2px; }
+.fuerte { background:var(--verde); border-color:var(--verde); color:#fff; }
+.plano { background:none; border:0; color:#fff; font-size:32px; line-height:1; min-width:50px; }
+.leica { display:flex; align-items:center; gap:10px; background:#263835; border-color:#3f5550; color:#fff; max-width:55vw; }
+.leica i { width:12px; height:12px; border-radius:50%; background:#8b9a96; flex:none; }
+.leica[data-estado=conectado] i { background:#48d597; } .leica[data-estado=conectando] i { background:#f5b041; }
+.leica span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+#aviso { margin:0; padding:12px 16px; background:#fdeed8; border-bottom:1px solid #efd3a5; }
+#lista { padding:20px; width:100%; max-width:820px; margin:0 auto; overflow:auto; }
+#crear { display:flex; gap:10px; flex-wrap:wrap; }
+input { font:inherit; min-height:50px; padding:8px 14px; border:1px solid #9fb0aa; border-radius:10px; background:#fff; color:inherit; flex:1 1 280px; min-width:0; }
+#estancias,#huecos,#avisos { list-style:none; padding:0; margin:16px 0; }
+#estancias li { display:flex; gap:8px; margin-bottom:8px; }
+#estancias .abrir { flex:1; text-align:left; display:flex; justify-content:space-between; gap:12px; min-height:62px; align-items:center; }
+#estancias small { font-weight:400; color:var(--suave); font-size:15px; text-align:right; }
+#vacio { color:var(--suave); margin-top:24px; }
+#trabajo { flex:1; min-height:0; display:grid; grid-template-columns:minmax(0,1fr) 370px; }
+#plano { width:100%; height:100%; background:var(--papel); touch-action:none; user-select:none; -webkit-user-select:none; display:block; }
+aside { overflow:auto; padding:18px; border-left:1px solid var(--linea); }
+.fila { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:8px; } .tres { grid-template-columns:repeat(3,1fr); }
+#toca { font-size:25px; font-weight:700; line-height:1.2; margin-bottom:4px; }
+#ultima { color:var(--suave); min-height:1.45em; }
+#avisos { margin:12px 0; } #avisos li { background:#fbe9e6; color:var(--rojo); padding:10px 12px; border-radius:8px; margin-bottom:6px; }
+#cuentas { display:grid; grid-template-columns:1fr auto; gap:0; margin:12px 0; } #cuentas dt,#cuentas dd { margin:0; padding:7px 0; border-bottom:1px solid var(--linea); } #cuentas dd { font-weight:700; text-align:right; font-variant-numeric:tabular-nums; }
+#huecos li { display:flex; justify-content:space-between; align-items:center; gap:8px; padding:4px 0; } #huecos button { min-height:44px; }
+#escuadra[aria-checked=true] { background:var(--claro); border-color:var(--verde); }
+.pared { stroke:var(--tinta); stroke-width:5; stroke-linecap:round; } .pared.hecha { stroke:var(--verde); } .pared.calculada { stroke:var(--verde); stroke-dasharray:2 10; } .pared.ahora { stroke:var(--naranja); stroke-width:9; }
+#otra { position:fixed; inset:0; z-index:9; background:var(--fondo); padding:18vh 24px; text-align:center; }
+#sinGuardar { margin:0; padding:12px 16px; background:var(--rojo); color:#fff; font-weight:600; }
+#huecos .medir { margin-left:auto; }
+.suelo { fill:#eef4f0; } .trazo { fill:none; stroke:var(--verde); stroke-width:4; stroke-linejoin:round; stroke-linecap:round; }
+.punto { fill:var(--verde); } .esquina { fill:var(--papel); stroke:var(--naranja); stroke-width:4; cursor:pointer; } .esquina.elegida { fill:var(--naranja); }
+.diag { stroke:#2f6fa8; stroke-width:3; stroke-dasharray:9 7; } .diag.ahora { stroke:var(--naranja); stroke-width:5; }
+.hueco { stroke:var(--papel); stroke-width:11; } .huecoLinea { stroke:#2f6fa8; stroke-width:4; }
+#plano text { font:700 18px system-ui,Roboto,sans-serif; fill:var(--tinta); text-anchor:middle; dominant-baseline:central; paint-order:stroke; stroke:#fff; stroke-width:6px; stroke-linejoin:round; pointer-events:none; }
+#plano text.ahora { fill:var(--naranja); } #plano text.dato { fill:#2f6fa8; font-size:16px; } #plano text.pista { font-weight:500; fill:var(--suave); }
+.flecha { fill:none; stroke:var(--naranja); stroke-width:4; stroke-linecap:round; stroke-linejoin:round; pointer-events:none; }
+dialog { border:0; border-radius:14px; padding:22px; width:min(430px,92vw); color:inherit; } dialog::backdrop { background:#0f1a18a8; } dialog input { width:100%; font-size:24px; } #hojaMal { color:var(--rojo); min-height:1.45em; margin:8px 0; }
+@media (orientation:portrait),(max-width:800px) { #trabajo { grid-template-columns:1fr; grid-template-rows:minmax(0,1fr) minmax(0,46%); } aside { border-left:0; border-top:1px solid var(--linea); } }
+@media (max-width:480px) { header { padding:8px 10px; } .leica { max-width:44vw; } #estancias .abrir { flex-direction:column; align-items:flex-start; gap:0; } }
+</style>
+</head>
+<body>
+<header>
+  <button id="volver" class="plano" hidden aria-label="Volver a las estancias">‹</button>
+  <h1 id="titulo">Medidor</h1>
+  <button id="leica" class="leica" data-estado="suelto"><i></i><span>Conectar Leica</span></button>
+</header>
+<div id="otra" hidden><h2>El medidor ya está abierto en otra pestaña</h2><p>Para no mezclar medidas, solo se usa en una a la vez.</p><button id="usarAqui" class="fuerte">Usarlo aquí</button></div>
+<p id="sinGuardar" role="alert" hidden>Sin guardar: la tablet no deja guardar o no queda sitio. No cierres esta página; pulsa «Compartir medidas». Lo sigo intentando.</p>
+<p id="aviso" role="status" aria-live="polite" hidden></p>
+
+<main id="lista">
+  <form id="crear"><input id="nombre" maxlength="60" placeholder="Nombre de la estancia, por ejemplo Comedor" autocomplete="off" aria-label="Nombre de la estancia"><button class="fuerte">Nueva estancia</button></form>
+  <ul id="estancias"></ul>
+  <p id="vacio">Todavía no hay estancias. Escribe el nombre de la primera y dibuja su croquis.</p>
+</main>
+
+<main id="trabajo" hidden>
+  <svg id="plano" aria-label="Croquis de la estancia"></svg>
+  <aside>
+    <section id="dibujar">
+      <h2>Dibuja la estancia</h2>
+      <p>Recorre las paredes con el dedo, sin levantarlo, hasta volver al principio. No importa que salga torcida: la enderezo.</p>
+      <p>También puedes tocar las esquinas una a una y pulsar «Cerrar».</p>
+      <div class="fila"><button id="cerrar" class="fuerte" disabled>Cerrar</button><button id="borrar" disabled>Borrar</button></div>
+    </section>
+    <section id="medir" hidden>
+      <p id="toca"></p>
+      <p id="ultima"></p>
+      <div class="fila"><button id="mano">Escribir medida</button><button id="deshacer">Deshacer</button></div>
+      <div class="fila"><button id="sentido"></button><button id="altura">Altura</button></div>
+      <div class="fila tres"><button data-hueco="puerta">Puerta</button><button data-hueco="ventana">Ventana</button><button data-hueco="paso">Paso</button></div>
+      <div class="fila"><button id="diagonal">Diagonal</button><button id="escuadra" role="switch"></button></div>
+      <ul id="avisos"></ul>
+      <dl id="cuentas"></dl>
+      <ul id="huecos"></ul>
+      <div class="fila"><button id="compartir" class="fuerte">Compartir medidas</button><button id="redibujar">Otro croquis</button></div>
+    </section>
+  </aside>
+</main>
+
+<dialog id="hoja"><form method="dialog"><h2 id="hojaTitulo"></h2><p id="hojaTexto"></p><input id="hojaValor" inputmode="decimal" autocomplete="off" aria-labelledby="hojaTitulo"><p id="hojaMal" role="alert"></p><div class="fila"><button value="no" formnovalidate>Cancelar</button><button id="hojaSi" value="si" class="fuerte">Aceptar</button></div></form></dialog>
+<script>
+// Geometría y reglas del medidor. Sin pantalla ni Bluetooth, para poder probarlo solo.
+// Todas las longitudes medidas van en milímetros enteros. El croquis va en unidades de dibujo (y hacia abajo).
+(function (raiz) {
+  "use strict";
+  const MARGEN = 20; // mm que se admiten al cerrar una estancia antes de avisar
+  const CORTE = 50; // mm de descuadre a partir de los que ya no se dan superficies
+  const CORTE_DIAGONAL = 200;
+  const MIN = 20, MAX = 200000; // mm que puede dar de verdad el medidor
+
+  const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+  const copia = (x) => JSON.parse(JSON.stringify(x));
+  const area2 = (p) => p.reduce((s, a, i) => { const b = p[(i + 1) % p.length]; return s + a[0] * b[1] - b[0] * a[1]; }, 0);
+
+  function metrosAMm(m) {
+    const mm = Math.round(m * 1000);
+    return Number.isFinite(m) && mm >= MIN && mm <= MAX ? mm : null;
+  }
+
+  // «3,45» o «3.45» son metros. No se aceptan miles ni texto suelto.
+  function leerMetros(texto) {
+    const t = String(texto).trim().replace(/\s*m$/i, "");
+    return /^\d{1,3}([.,]\d{1,3})?$/.test(t) ? metrosAMm(Number(t.replace(",", "."))) : null;
+  }
+
+  // ---------- Croquis ----------
+  function simplifica(p, eps) { // Douglas-Peucker
+    if (p.length < 3) return p.slice();
+    const [a, b] = [p[0], p[p.length - 1]], largo = dist(a, b);
+    let peor = 0, k = 0;
+    for (let i = 1; i < p.length - 1; i++) {
+      const d = largo < 1e-9 ? dist(p[i], a) : Math.abs((b[0] - a[0]) * (a[1] - p[i][1]) - (a[0] - p[i][0]) * (b[1] - a[1])) / largo;
+      if (d > peor) { peor = d; k = i; }
+    }
+    return peor <= eps ? [a, b] : simplifica(p.slice(0, k + 1), eps).slice(0, -1).concat(simplifica(p.slice(k), eps));
+  }
+
+  function quitaRectas(p, grados) { // una esquina que casi no gira no es una esquina
+    let q = p.slice(), cambio = true;
+    while (cambio && q.length > 3) {
+      cambio = false;
+      for (let i = 0; i < q.length; i++) {
+        const a = q[(i + q.length - 1) % q.length], b = q[i], c = q[(i + 1) % q.length];
+        const g = Math.abs(Math.atan2((b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]), (b[0] - a[0]) * (c[0] - b[0]) + (b[1] - a[1]) * (c[1] - b[1]))) * 180 / Math.PI;
+        if (g < grados) { q.splice(i, 1); cambio = true; break; }
+      }
+    }
+    return q;
+  }
+
+  // "H", "V" o "" según lo cerca que esté de la horizontal o la vertical
+  function eje(a, b, grados) {
+    const g = Math.abs(Math.atan2(b[1] - a[1], b[0] - a[0])) * 180 / Math.PI;
+    return Math.min(g, 180 - g) <= grados ? "H" : Math.abs(g - 90) <= grados ? "V" : "";
+  }
+
+  function endereza(p, grados) {
+    let q = p.slice();
+    for (let i = 0; q.length > 3 && i < q.length;) { // dos paredes seguidas en la misma línea son una
+      const e1 = eje(q[(i + q.length - 1) % q.length], q[i], grados), e2 = eje(q[i], q[(i + 1) % q.length], grados);
+      if (e1 && e1 === e2) { q.splice(i, 1); i = 0; } else i++;
+    }
+    const n = q.length, ejes = q.map((a, i) => eje(a, q[(i + 1) % n], grados));
+    const iguala = (cual, coord) => { // los extremos de una pared horizontal comparten altura; los de una vertical, posición
+      const g = q.map((_, i) => i), raizDe = (i) => (g[i] === i ? i : (g[i] = raizDe(g[i])));
+      ejes.forEach((e, i) => { if (e === cual) g[raizDe(i)] = raizDe((i + 1) % n); });
+      const suma = {};
+      q.forEach((x, i) => { const r = raizDe(i); (suma[r] = suma[r] || []).push(x[coord]); });
+      return q.map((_, i) => { const s = suma[raizDe(i)]; return s.reduce((a, b) => a + b, 0) / s.length; });
+    };
+    const x = iguala("V", 0), y = iguala("H", 1);
+    return { puntos: q.map((_, i) => [x[i], y[i]]), escuadra: ejes.every(Boolean) };
+  }
+
+  function seCruza(p) {
+    const n = p.length, lado = (a, b, c) => Math.sign((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]));
+    for (let i = 0; i < n; i++) for (let j = i + 2; j < n; j++) {
+      if (i === 0 && j === n - 1) continue;
+      const [a, b, c, d] = [p[i], p[i + 1], p[j], p[(j + 1) % n]];
+      if (lado(a, b, c) !== lado(a, b, d) && lado(c, d, a) !== lado(c, d, b)) return true;
+    }
+    return false;
+  }
+
+  // Un trazo a mano alzada, o las esquinas tocadas una a una. Devuelve null si no sale una estancia.
+  function croquis(trazo, aMano) {
+    if (trazo.length < 3) return null;
+    if (aMano === undefined) aMano = trazo.length > 12;
+    const xs = trazo.map((p) => p[0]), ys = trazo.map((p) => p[1]);
+    const diag = Math.hypot(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys));
+    if (diag < 1) return null;
+    let p = trazo.slice();
+    if (aMano) { // se parte por el punto más lejano para que el inicio no estorbe
+      let k = 0; p.forEach((x, i) => { if (dist(x, p[0]) > dist(p[k], p[0])) k = i; });
+      p = simplifica(p.slice(0, k + 1), diag * 0.025).slice(0, -1).concat(simplifica(p.slice(k), diag * 0.025));
+    }
+    p = p.filter((x, i) => i === 0 || dist(x, p[i - 1]) > diag * (aMano ? 0.03 : 0.01));
+    if (aMano && p.length > 3 && dist(p[0], p[p.length - 1]) < diag * 0.12) p.pop(); // donde se levanta el dedo no es una esquina
+    while (p.length > 3 && dist(p[0], p[p.length - 1]) < diag * (aMano ? 0.04 : 0.01)) p.pop(); // esquina inicial repetida
+    p = quitaRectas(p, aMano ? 18 : 5);
+    if (p.length < 3) return null;
+    const r = endereza(p, 14);
+    if (r.puntos.length < 3 || seCruza(r.puntos) || Math.abs(area2(r.puntos)) < diag * diag * 0.02) return null;
+    if (r.puntos.some((x, i) => dist(x, r.puntos[(i + 1) % r.puntos.length]) < diag * 0.01)) return null;
+    if (area2(r.puntos) < 0) r.puntos.reverse(); // siempre en el sentido de las agujas del reloj, visto desde arriba
+    return r;
+  }
+
+  // ---------- Estancia y orden de medida ----------
+  function nueva(nombre, c, id, cuando) {
+    return { id, nombre, creada: cuando, puntos: c.puntos, escuadra: c.escuadra, puedeEscuadra: c.escuadra, medidas: c.puntos.map(() => null), altura: null, huecos: [], diagonales: [], sentido: 1, objetivo: null };
+  }
+
+  function siguiente(e, desde) {
+    const n = e.medidas.length;
+    for (let k = 1; k <= n; k++) {
+      const i = (((desde + k * e.sentido) % n) + n) % n;
+      if (e.medidas[i] == null) return { tipo: "pared", i };
+    }
+    return e.altura == null ? { tipo: "altura" } : null;
+  }
+
+  // Mete la medida donde toca y pasa a lo siguiente. No cambia la estancia que recibe.
+  function mide(est, mm) {
+    if (!Number.isInteger(mm) || mm < MIN || mm > MAX || !est.objetivo) return null;
+    const e = copia(est), o = e.objetivo;
+    if (o.tipo === "pared") { e.medidas[o.i] = mm; e.ultima = o.i; e.objetivo = siguiente(e, o.i); }
+    else if (o.tipo === "altura") { e.altura = mm; e.objetivo = pendiente(e); }
+    else if (o.tipo === "diagonal") { const d = e.diagonales.find((x) => x.id === o.id); if (!d) return null; d.mm = mm; e.objetivo = pendiente(e); }
+    else if (o.tipo === "hueco") {
+      const h = e.huecos.find((x) => x.id === o.id); if (!h) return null;
+      h[o.campo] = mm;
+      e.objetivo = o.campo === "ancho" && (h.alto == null || o.todo) ? { tipo: "hueco", id: h.id, campo: "alto" } : pendiente(e);
+    } else return null;
+    return e;
+  }
+
+  // Lo que queda por medir, siguiendo desde la última pared. Antes de elegir la primera no propone ninguna.
+  function pendiente(e) {
+    return e.ultima == null ? null : siguiente(e, e.ultima);
+  }
+
+  // ---------- Resultado ----------
+  function signos(e) { // hacia dónde va cada pared en una estancia a escuadra
+    const n = e.puntos.length;
+    return e.puntos.map((a, i) => { const b = e.puntos[(i + 1) % n]; return Math.abs(b[0] - a[0]) >= Math.abs(b[1] - a[1]) ? [Math.sign(b[0] - a[0]), 0] : [0, Math.sign(b[1] - a[1])]; });
+  }
+
+  function aEscuadra(e, avisos) {
+    const s = signos(e), n = s.length, largo = e.medidas.slice(), calculadas = [];
+    let mal = false;
+    for (const c of [0, 1]) {
+      const suyas = s.map((x, i) => i).filter((i) => s[i][c]), faltan = suyas.filter((i) => largo[i] == null);
+      if (faltan.length > 1) return null;
+      const suma = suyas.reduce((t, i) => t + (largo[i] || 0) * s[i][c], 0);
+      if (faltan.length === 1) {
+        const mm = -suma * s[faltan[0]][c];
+        if (mm < MIN) { avisos.push("Las medidas no encajan con el croquis. Repite alguna pared."); return null; }
+        largo[faltan[0]] = mm; calculadas.push(faltan[0]);
+      } else if (Math.abs(suma) >= MARGEN) {
+        if (Math.abs(suma) >= CORTE) mal = true;
+        avisos.push(`Las paredes ${c ? "verticales" : "horizontales"} del croquis no cierran por ${(Math.abs(suma) / 10).toLocaleString("es-ES")} cm. Repite alguna o quita «a escuadra» y mide una diagonal.`);
+      }
+    }
+    if (mal) return { mal };
+    const aj = largo.map(Number); // el pequeño error se reparte entre las paredes de su dirección
+    for (const c of [0, 1]) {
+      const suyas = s.map((x, i) => i).filter((i) => s[i][c]), suma = suyas.reduce((t, i) => t + largo[i] * s[i][c], 0), todo = suyas.reduce((t, i) => t + largo[i], 0);
+      suyas.forEach((i) => { aj[i] = largo[i] - suma * s[i][c] * largo[i] / todo; });
+    }
+    const p = [[0, 0]];
+    for (let i = 0; i < n - 1; i++) p.push([p[i][0] + s[i][0] * aj[i], p[i][1] + s[i][1] * aj[i]]);
+    for (const d of e.diagonales) if (d.mm != null && Math.abs(dist(p[d.a], p[d.b]) - d.mm) >= MARGEN) {
+      if (Math.abs(dist(p[d.a], p[d.b]) - d.mm) >= CORTE_DIAGONAL) mal = true;
+      avisos.push(`Una diagonal mide ${(d.mm / 1000).toLocaleString("es-ES", { minimumFractionDigits: 3 })} m y a escuadra saldrían ${(Math.round(dist(p[d.a], p[d.b])) / 1000).toLocaleString("es-ES", { minimumFractionDigits: 3 })} m: las esquinas no están a escuadra.`);
+    }
+    if (mal) return { mal };
+    return { p, largo, calculadas };
+  }
+
+  function sistema(A, b) { // Gauss con pivote
+    const n = b.length, M = A.map((f, i) => f.concat(b[i]));
+    for (let c = 0; c < n; c++) {
+      let k = c; for (let f = c + 1; f < n; f++) if (Math.abs(M[f][c]) > Math.abs(M[k][c])) k = f;
+      if (Math.abs(M[k][c]) < 1e-12) return null;
+      [M[c], M[k]] = [M[k], M[c]];
+      for (let f = c + 1; f < n; f++) { const q = M[f][c] / M[c][c]; if (q) for (let j = c; j <= n; j++) M[f][j] -= q * M[c][j]; }
+    }
+    const x = Array(n).fill(0);
+    for (let f = n - 1; f >= 0; f--) { let t = M[f][n]; for (let j = f + 1; j < n; j++) t -= M[f][j] * x[j]; x[f] = t / M[f][f]; }
+    return x;
+  }
+
+  function rango(J, tol) {
+    const M = J.map((f) => f.slice()); let r = 0;
+    for (let c = 0; c < M[0].length && r < M.length; c++) {
+      let k = r; for (let f = r + 1; f < M.length; f++) if (Math.abs(M[f][c]) > Math.abs(M[k][c])) k = f;
+      if (Math.abs(M[k][c]) < tol) continue;
+      [M[r], M[k]] = [M[k], M[r]];
+      for (let f = r + 1; f < M.length; f++) { const q = M[f][c] / M[r][c]; for (let j = c; j < M[0].length; j++) M[f][j] -= q * M[r][j]; }
+      r++;
+    }
+    return r;
+  }
+
+  // Sin escuadra: busca la forma que cumple todos los lados y diagonales, partiendo del croquis.
+  function libre(e, avisos) {
+    const n = e.puntos.length;
+    if (e.medidas.some((x) => x == null)) return null;
+    const mayor = Math.max(...e.medidas);
+    if (mayor >= e.medidas.reduce((a, b) => a + b, 0) - mayor) { avisos.push(`La pared ${e.medidas.indexOf(mayor) + 1} es demasiado larga para las demás: así no se cierra la estancia. Repite alguna pared.`); return { mal: true }; }
+    if (n === 3) { // un triángulo sale directo de sus tres lados
+      const [a, b, c] = e.medidas, x = (a * a + c * c - b * b) / (2 * a);
+      return { p: [[0, 0], [a, 0], [x, Math.sqrt(Math.max(0, c * c - x * x))]], largo: e.medidas.slice(), calculadas: [] };
+    }
+    const R = e.medidas.map((mm, i) => [i, (i + 1) % n, mm]).concat(e.diagonales.filter((d) => d.mm != null).map((d) => [d.a, d.b, d.mm]));
+    const faltan = n - 3 - (R.length - n);
+    if (faltan > 0) { avisos.push(`Para saber la forma ${faltan === 1 ? "falta 1 diagonal" : `faltan ${faltan} diagonales`}.`); return null; }
+    const per = e.puntos.reduce((t, a, i) => t + dist(a, e.puntos[(i + 1) % n]), 0), k = e.medidas.reduce((a, b) => a + b, 0) / per;
+    let x = e.puntos.flatMap((p) => [p[0] * k, p[1] * k]), lam = 1e-3;
+    const res = (v) => R.map(([a, b, L]) => Math.hypot(v[2 * a] - v[2 * b], v[2 * a + 1] - v[2 * b + 1]) - L), sq = (r) => r.reduce((t, y) => t + y * y, 0);
+    const jac = (v) => R.map(([a, b]) => { const f = Array(2 * n).fill(0), dx = v[2 * a] - v[2 * b], dy = v[2 * a + 1] - v[2 * b + 1], l = Math.hypot(dx, dy) || 1e-9; f[2 * a] = dx / l; f[2 * a + 1] = dy / l; f[2 * b] = -dx / l; f[2 * b + 1] = -dy / l; return f; });
+    let r = res(x);
+    for (let it = 0; it < 300 && sq(r) > 1e-6; it++) {
+      const J = jac(x), A = Array.from({ length: 2 * n }, (_, i) => Array.from({ length: 2 * n }, (_, j) => J.reduce((t, f) => t + f[i] * f[j], 0) + (i === j ? lam : 0)));
+      const paso = sistema(A, Array.from({ length: 2 * n }, (_, i) => -J.reduce((t, f, q) => t + f[i] * r[q], 0)));
+      if (!paso) break;
+      const y = x.map((v, i) => v + paso[i]), r2 = res(y);
+      if (sq(r2) < sq(r)) { const poco = sq(r) - sq(r2) < 1e-9; x = y; r = r2; lam = Math.max(lam / 3, 1e-9); if (poco) break; } else { lam *= 4; if (lam > 1e9) break; }
+    }
+    const peor = Math.max(...r.map(Math.abs));
+    if (peor >= MARGEN) avisos.push(`Las medidas no encajan entre sí por ${(Math.round(peor) / 10).toLocaleString("es-ES")} cm. Repite alguna pared o diagonal.`);
+    if (peor >= CORTE) return { mal: true };
+    if (rango(jac(x), 1e-3) < 2 * n - 3) { avisos.push("Con esas diagonales no queda fijada la forma. Mide otra entre esquinas distintas."); return null; }
+    return { p: Array.from({ length: n }, (_, i) => [x[2 * i], x[2 * i + 1]]), largo: e.medidas.slice(), calculadas: [] };
+  }
+
+  function resultado(e) {
+    const avisos = [], sale = e.escuadra ? aEscuadra(e, avisos) : libre(e, avisos);
+    const mal = !!(sale && sale.mal), g = mal ? null : sale;
+    const out = { puntos: null, largo: e.medidas.slice(), calculadas: [], suelo: null, perimetro: null, rodapie: null, paredes: null, avisos };
+    if (g && seCruza(g.p)) avisos.push("Con esas medidas las paredes se cruzan. Revisa el croquis o repite alguna.");
+    else if (g) { out.puntos = g.p; out.suelo = Math.abs(area2(g.p)) / 2e6; }
+    if (g) { out.largo = g.largo; out.calculadas = g.calculadas; }
+    const completos = e.huecos.filter((h) => h.ancho != null && h.alto != null);
+    if (completos.length < e.huecos.length) avisos.push("Hay una puerta, ventana o paso a medio medir. Pulsa «Medir» para acabarlo o quítalo.");
+    let noCabe = false;
+    e.medidas.forEach((_, i) => {
+      const suyos = e.huecos.filter((h) => h.pared === i && h.ancho != null).reduce((t, h) => t + h.ancho, 0);
+      if (out.largo[i] != null && suyos > out.largo[i]) { noCabe = true; avisos.push(`Los huecos de la pared ${i + 1} son más anchos que la pared. Mídelos otra vez.`); }
+    });
+    if (e.altura != null && e.huecos.some((h) => h.alto > e.altura)) { noCabe = true; avisos.push("Hay un hueco más alto que la pared. Mídelo otra vez, o repite la altura."); }
+    if (!mal && out.largo.every((x) => x != null)) { // con medidas imposibles no se da ningún total
+      const per = out.largo.reduce((a, b) => a + b, 0);
+      out.perimetro = per / 1000;
+      if (!noCabe && e.huecos.every((h) => h.tipo === "ventana" || h.ancho != null)) out.rodapie = (per - e.huecos.filter((h) => h.tipo !== "ventana").reduce((t, h) => t + (h.ancho || 0), 0)) / 1000;
+      if (!noCabe && e.altura != null && completos.length === e.huecos.length) out.paredes = (per * e.altura - completos.reduce((t, h) => t + h.ancho * h.alto, 0)) / 1e6;
+    }
+    return out;
+  }
+
+  const Nucleo = { MARGEN, MIN, MAX, dist, copia, metrosAMm, leerMetros, croquis, nueva, siguiente, pendiente, mide, resultado, seCruza, area2 };
+  if (typeof module !== "undefined" && module.exports) module.exports = Nucleo; else raiz.Nucleo = Nucleo;
+})(typeof self !== "undefined" ? self : this);
+</script>
+<script>
+// Conexión con el Leica DISTO por Bluetooth. Avisa de cada medida en milímetros.
+(function (raiz) {
+  "use strict";
+  const SERVICIO = "3ab10100-f831-4395-b29d-570977d5bf94", MEDIDA = "3ab10101-f831-4395-b29d-570977d5bf94";
+
+  // El medidor manda los metros en 4 bytes (número decimal, el byte bajo primero).
+  function leer(vista) {
+    if (!vista || vista.byteLength < 4) return null;
+    return raiz.Nucleo.metrosAMm(vista.getFloat32(0, true));
+  }
+
+  class Leica {
+    constructor({ alMedir, alCambiar, bluetooth, ahora, espera, limite }) {
+      Object.assign(this, { alMedir, alCambiar, bt: bluetooth || (raiz.navigator && raiz.navigator.bluetooth), ahora: ahora || (() => Date.now()), espera: espera || ((ms) => new Promise((r) => setTimeout(r, ms))), limite: limite || 15000 });
+      this.aparato = null; this.estado = "suelto"; this.intento = 0; this.ficha = null; this.solo = false;
+      this.seFue = (ev) => { if (this.estado === "conectado" && (!ev || !ev.target || ev.target === this.aparato)) this.vuelve(); };
+    }
+    pon(estado, texto) { this.estado = estado; this.alCambiar(estado, texto || ""); }
+    recibe(ficha, vista) { // solo vale lo que llega por la conexión de ahora
+      if (ficha !== this.ficha || this.estado !== "conectado") return;
+      const t = this.ahora(), mm = leer(vista);
+      if (mm === null) return this.alMedir(null);
+      if (this.antes && this.antes.mm === mm && t - this.antes.t < 250) return; // el mismo aviso dos veces
+      this.antes = { mm, t };
+      this.alMedir(mm);
+    }
+    cierraCanal() {
+      this.ficha = null;
+      if (this.canal) this.canal.removeEventListener("characteristicvaluechanged", this.oye);
+      this.canal = this.oye = null;
+    }
+    async conectar() { // tiene que venir de un toque de la persona
+      if (!this.bt) return this.pon("sin", "Este navegador no puede usar Bluetooth. Ábrelo con Chrome en la tablet.");
+      if (this.eligiendo || (this.estado === "conectando" && !this.solo)) return;
+      this.eligiendo = true;
+      let d;
+      try { d = await this.bt.requestDevice({ filters: [{ services: [SERVICIO] }, { namePrefix: "DISTO" }], optionalServices: [SERVICIO] }); }
+      catch (e) {
+        if (this.estado === "conectado" || this.estado === "conectando") return; // lo que hubiera sigue igual
+        return this.pon("suelto", e && e.name === "NotFoundError" ? "No has elegido ningún medidor." : "No he podido buscar el medidor. Mira que el Bluetooth esté encendido.");
+      } finally { this.eligiendo = false; }
+      this.soltar();
+      this.aparato = d;
+      d.addEventListener("gattserverdisconnected", this.seFue);
+      const turno = this.intento;
+      this.pon("conectando");
+      try { await this.enlaza(); } catch (e) { if (turno === this.intento) this.pon("suelto", "No he podido conectar. Enciende el Bluetooth del medidor y prueba otra vez."); }
+    }
+    async enlaza() { // un intento, con tiempo máximo
+      this.cierraCanal();
+      const ficha = (this.ficha = {}), aparato = this.aparato;
+      const vigente = () => { if (ficha !== this.ficha) throw new Error("anulado"); };
+      const pasos = async () => {
+        const s = await aparato.gatt.connect(); vigente();
+        const serv = await s.getPrimaryService(SERVICIO); vigente();
+        const c = await serv.getCharacteristic(MEDIDA); vigente();
+        this.canal = c;
+        c.addEventListener("characteristicvaluechanged", (this.oye = (ev) => this.recibe(ficha, ev.target.value)));
+        await c.startNotifications(); vigente();
+        await this.espera(400); vigente(); // al conectar puede repetir la medida anterior
+        if (!aparato.gatt.connected) throw new Error("se ha ido");
+      };
+      let reloj;
+      const tope = new Promise((_, no) => { reloj = setTimeout(() => no(new Error("tarda demasiado")), this.limite); });
+      try { await Promise.race([pasos(), tope]); }
+      catch (e) { if (ficha === this.ficha) { this.cierraCanal(); try { aparato.gatt.disconnect(); } catch (_) { /* ya estaba suelto */ } } throw e; }
+      finally { clearTimeout(reloj); }
+      this.solo = false; this.antes = null;
+      this.pon("conectado", aparato.name || "Leica");
+    }
+    async vuelve() { // el medidor se apaga solo para ahorrar pila: se reintenta un rato
+      const turno = ++this.intento;
+      this.cierraCanal(); this.solo = true;
+      this.pon("conectando", "El medidor se ha apagado o está lejos. Enciéndelo y sigo.");
+      for (let i = 0; i < 40; i++) {
+        await this.espera(Math.min(1000 + i * 500, 5000));
+        if (turno !== this.intento) return;
+        try { await this.enlaza(); return; } catch (e) { if (turno !== this.intento) return; }
+      }
+      this.solo = false;
+      this.pon("suelto", "He perdido el medidor. Pulsa «Conectar».");
+    }
+    soltar() {
+      this.intento++; this.solo = false; this.estado = "suelto";
+      this.cierraCanal();
+      if (this.aparato) { this.aparato.removeEventListener("gattserverdisconnected", this.seFue); try { this.aparato.gatt.disconnect(); } catch (_) { /* ya estaba suelto */ } }
+      this.aparato = null;
+    }
+  }
+  const M = { Leica, leer, SERVICIO, MEDIDA };
+  if (typeof module !== "undefined" && module.exports) { raiz.Nucleo = require("./nucleo.js"); module.exports = M; } else raiz.LeicaDisto = M;
+})(typeof self !== "undefined" ? self : globalThis);
+</script>
+<script>
+(function () {
+  "use strict";
+  const N = window.Nucleo, $ = (id) => document.getElementById(id), LLAVE = "medidor.v1", SVG = "http://www.w3.org/2000/svg";
+  const NOMBRE = { puerta: "Puerta", ventana: "Ventana", paso: "Paso" };
+  const num = (x, d) => x.toLocaleString("es-ES", { minimumFractionDigits: d, maximumFractionDigits: d });
+  const metros = (mm) => num(mm / 1000, 3).replace(/0$/, "") + " m";
+  let datos = [], abierta = null, atras = [], trazo = [], puntero = null, suelto = false, aMano = false, eligiendo = null, aviso = null;
+
+  // ---------- Guardar ----------
+  // Solo se trabaja en una pestaña a la vez («activa»), así nadie pisa lo guardado por otra.
+  let activa = false, sinGuardar = false, cerrado = 0;
+  function carga() {
+    let t = null;
+    try { t = localStorage.getItem(LLAVE); const d = t ? JSON.parse(t) : []; if (!Array.isArray(d) || !d.every((e) => e && e.id && Array.isArray(e.puntos) && Array.isArray(e.medidas))) throw new Error("raro"); datos = d; }
+    catch (e) { datos = []; if (t) try { localStorage.setItem(LLAVE + ".dañado." + Date.now(), t); } catch (_) { /* lleno */ } di("No he podido leer las estancias guardadas. He apartado una copia y empiezo de nuevo."); }
+  }
+  function guarda() {
+    if (!activa) return false;
+    try { localStorage.setItem(LLAVE, JSON.stringify(datos)); sinGuardar = false; } catch (e) { sinGuardar = true; } // sin sitio o sin permiso: se avisa y se reintenta
+    $("sinGuardar").hidden = !sinGuardar;
+    return !sinGuardar;
+  }
+  setInterval(() => { if (sinGuardar) guarda(); }, 5000);
+  window.addEventListener("beforeunload", (ev) => { if (activa && sinGuardar && !guarda()) ev.preventDefault(); });
+  function empieza() { activa = true; $("otra").hidden = true; carga(); abre(null); }
+  function toma(quitar) {
+    if (!navigator.locks) return empieza();
+    navigator.locks.request(LLAVE, quitar ? { steal: true } : { ifAvailable: true }, (llave) => {
+      if (!llave) { $("otra").hidden = false; return undefined; }
+      empieza(); return new Promise(() => {}); // se queda con ella hasta cerrar la pestaña
+    }).catch(() => { activa = false; leica.soltar(); leica.pon("suelto", ""); if ($("hoja").open) $("hoja").close(); $("otra").hidden = false; });
+  }
+  $("usarAqui").onclick = () => toma(true);
+  const est = () => datos.find((e) => e.id === abierta);
+  function cambia(e, sinDeshacer) {
+    const i = datos.findIndex((x) => x.id === e.id);
+    if (!sinDeshacer) { atras.push(datos[i]); if (atras.length > 60) atras.shift(); }
+    datos[i] = e; guarda(); pinta();
+  }
+
+  function di(texto) { clearTimeout(aviso); $("aviso").textContent = texto; $("aviso").hidden = !texto; if (texto) aviso = setTimeout(() => ($("aviso").hidden = true), 9000); }
+  function pregunta({ titulo, texto, valor, si, lee }) { // con «lee» pide un dato; sin él, solo sí o no
+    return new Promise((ok) => {
+      const h = $("hoja"), v = $("hojaValor");
+      $("hojaTitulo").textContent = titulo; $("hojaTexto").textContent = texto || ""; $("hojaSi").textContent = si || "Aceptar"; $("hojaMal").textContent = "";
+      v.hidden = !lee; v.value = valor || "";
+      let sale = null;
+      h.querySelector("form").onsubmit = (ev) => { if (ev.submitter && ev.submitter.value === "no") return; if (!lee) { sale = true; return; } const r = lee(v.value); if (r == null) { ev.preventDefault(); $("hojaMal").textContent = "Escribe los metros, por ejemplo 3,45."; v.focus(); } else sale = r; };
+      h.onclose = () => ok(sale); h.returnValue = ""; h.showModal(); if (lee) v.focus();
+    });
+  }
+  // Enter en el cuadro tiene que aceptar, no cancelar
+  $("hojaValor").addEventListener("keydown", (ev) => { if (ev.key === "Enter") { ev.preventDefault(); $("hojaSi").click(); } });
+
+  // ---------- Leica ----------
+  const leica = new window.LeicaDisto.Leica({
+    alMedir: (mm) => (mm === null ? di("El Leica no ha podido medir. Apunta otra vez.") : entra(mm)),
+    alCambiar: (estado, texto) => { const b = $("leica"); b.dataset.estado = estado; b.querySelector("span").textContent = estado === "conectado" ? texto : estado === "conectando" ? "Conectando…" : "Conectar Leica"; if (estado !== "conectado") di(texto); else { di("Leica conectado. En la primera medida comprueba que el número es el mismo que en el medidor."); despierta(); } }
+  });
+  $("leica").onclick = async () => { if (leica.estado !== "conectado") return leica.conectar(); if (await pregunta({ titulo: "Leica conectado", texto: "¿Quieres soltarlo?", si: "Soltar" })) { leica.soltar(); leica.pon("suelto", ""); } };
+  let vela = null;
+  async function despierta() { try { if (navigator.wakeLock && !vela) { vela = await navigator.wakeLock.request("screen"); vela.addEventListener("release", () => (vela = null)); } } catch (e) { /* no es imprescindible */ } }
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && leica.estado === "conectado") despierta(); });
+
+  function entra(mm) {
+    if (!activa) return;
+    if ($("hoja").open) { if ($("hojaValor").hidden) return di(`Ha llegado ${metros(mm)}. Contesta primero a la pregunta y repite la medida.`); $("hojaValor").value = num(mm / 1000, 3); return; }
+    const e = est(), o = e && !eligiendo && e.objetivo, nueva = e && o ? N.mide(e, mm) : null;
+    if (!nueva) return di(`Ha llegado ${metros(mm)}, pero no sé dónde ponerla. ${e && !eligiendo ? "Toca una pared." : e ? "Termina de elegir en el croquis." : "Abre una estancia."}`);
+    if (navigator.vibrate) navigator.vibrate(60);
+    nueva.dicho = `${que(e, o)}: ${metros(mm)}`;
+    di(""); cambia(nueva);
+  }
+
+  function que(e, o) {
+    if (!o) return "";
+    if (o.tipo === "pared") return `Pared ${o.i + 1}`;
+    if (o.tipo === "altura") return "Altura";
+    if (o.tipo === "diagonal") return "Diagonal";
+    const h = e.huecos.find((x) => x.id === o.id); return h ? `${NOMBRE[h.tipo]}, ${o.campo}` : "";
+  }
+
+  // ---------- Lista ----------
+  function abre(id) { abierta = id; atras = []; trazo = []; aMano = false; eligiendo = null; pinta(); }
+  $("crear").onsubmit = (ev) => { ev.preventDefault(); const nombre = $("nombre").value.trim() || `Estancia ${datos.length + 1}`, id = "E" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); datos.push({ id, nombre, creada: Date.now(), puntos: [], medidas: [] }); $("nombre").value = ""; $("nombre").blur(); guarda(); abre(id); };
+  $("volver").onclick = () => { limpia(); abre(null); };
+  function limpia() { const e = est(); if (e) { e.huecos = (e.huecos || []).filter((h) => h.ancho != null || h.alto != null); e.diagonales = (e.diagonales || []).filter((d) => d.mm != null); if (e.objetivo && !["pared", "altura"].includes(e.objetivo.tipo) && !e.huecos.concat(e.diagonales).some((x) => x.id === e.objetivo.id)) e.objetivo = N.pendiente(e); guarda(); } }
+
+  // ---------- Dibujo ----------
+  const svg = $("plano"), pon = (tipo, at, texto) => { const x = document.createElementNS(SVG, tipo); for (const k in at) x.setAttribute(k, at[k]); if (texto != null) x.textContent = texto; svg.append(x); return x; };
+  const donde = (ev) => { const r = svg.getBoundingClientRect(); return [ev.clientX - r.left, ev.clientY - r.top]; };
+  const dibujando = () => est() && !est().puntos.length;
+  svg.addEventListener("pointerdown", (ev) => { if (!dibujando() || puntero !== null || ev.button) return; puntero = ev.pointerId; svg.setPointerCapture(puntero); const p = donde(ev); suelto = false; if (!aMano && trazo.length > 2 && N.dist(p, trazo[0]) < 22) { puntero = null; return cierra(); } trazo.push(p); pintaTrazo(); });
+  svg.addEventListener("pointermove", (ev) => { if (ev.pointerId !== puntero) return; const todos = ev.getCoalescedEvents ? ev.getCoalescedEvents() : []; for (const x of todos.length ? todos : [ev]) { const p = donde(x); if (N.dist(p, trazo[trazo.length - 1]) > (suelto ? 3 : 12)) { trazo.push(p); suelto = aMano = true; } } pintaTrazo(); });
+  const fin = (ev) => { if (ev.pointerId !== puntero) return; puntero = null; const n = trazo.length, r = svg.getBoundingClientRect(); if (suelto && n > 12 && N.dist(trazo[0], trazo[n - 1]) < Math.min(r.width, r.height) * 0.15) cierra(); else pintaTrazo(); };
+  svg.addEventListener("pointerup", fin); svg.addEventListener("pointercancel", fin);
+  function pintaTrazo() {
+    svg.replaceChildren();
+    if (!trazo.length) { const r = svg.getBoundingClientRect(); pon("text", { x: r.width / 2, y: r.height / 2, class: "pista" }, "Dibuja aquí con el dedo"); }
+    else { pon("polyline", { points: trazo.map((p) => p.join()).join(" "), class: "trazo" }); if (trazo.length <= 12) trazo.forEach((p) => pon("circle", { cx: p[0], cy: p[1], r: 7, class: "punto" })); }
+    $("cerrar").disabled = trazo.length < 3; $("borrar").disabled = !trazo.length;
+  }
+  function cierra() {
+    const c = N.croquis(trazo, aMano);
+    if (!c) { di("Con ese dibujo no me sale una estancia. Bórralo y prueba otra vez."); return pintaTrazo(); }
+    const v = est(), e = N.nueva(v.nombre, c, v.id, v.creada); trazo = []; aMano = false; atras = []; cerrado = Date.now();
+    datos[datos.indexOf(v)] = e; guarda(); pinta();
+  }
+  $("cerrar").onclick = cierra;
+  $("borrar").onclick = () => { trazo = []; aMano = false; pintaTrazo(); };
+
+  // ---------- Medir ----------
+  // Con el dedo se elige lo más cercano, para que una pared corta no quede tapada por las de al lado
+  let enPantalla = [];
+  svg.addEventListener("click", (ev) => {
+    if (!enPantalla.length || dibujando() || Date.now() - cerrado < 400) return;
+    const p = donde(ev), n = enPantalla.length, esquinas = eligiendo && eligiendo.tipo === "diagonal";
+    const lejos = enPantalla.map((a, i) => { if (esquinas) return N.dist(p, a); const b = enPantalla[(i + 1) % n], l = N.dist(a, b) || 1, t = Math.max(0, Math.min(1, ((p[0] - a[0]) * (b[0] - a[0]) + (p[1] - a[1]) * (b[1] - a[1])) / (l * l))); return N.dist(p, [a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])]); });
+    const i = lejos.indexOf(Math.min(...lejos));
+    if (lejos[i] <= 45) (esquinas ? tocaEsquina : tocaPared)(i);
+  });
+  function tocaPared(i) {
+    const e = N.copia(est());
+    if (eligiendo && eligiendo.tipo === "hueco") { const id = "h" + Date.now().toString(36); e.huecos.push({ id, tipo: eligiendo.cual, pared: i, ancho: null, alto: null }); e.objetivo = { tipo: "hueco", id, campo: "ancho" }; eligiendo = null; return cambia(e); }
+    if (eligiendo) return;
+    e.objetivo = { tipo: "pared", i, mano: true }; cambia(e, true);
+  }
+  function tocaEsquina(i) {
+    const n = est().puntos.length, a = eligiendo.a;
+    if (a == null || a === i) { eligiendo.a = a === i ? null : i; return pinta(); }
+    if (Math.abs(a - i) === 1 || Math.abs(a - i) === n - 1) return di("Esas dos esquinas son de la misma pared. Elige una que esté enfrente.");
+    const e = N.copia(est()); let d = e.diagonales.find((x) => Math.min(x.a, x.b) === Math.min(a, i) && Math.max(x.a, x.b) === Math.max(a, i));
+    if (!d) { d = { id: "d" + Date.now().toString(36), a, b: i, mm: null }; e.diagonales.push(d); }
+    e.objetivo = { tipo: "diagonal", id: d.id }; eligiendo = null; cambia(e);
+  }
+  const elige = (x) => { eligiendo = eligiendo && eligiendo.tipo === x.tipo && eligiendo.cual === x.cual ? null : x; pinta(); };
+  document.querySelectorAll("[data-hueco]").forEach((b) => (b.onclick = () => elige({ tipo: "hueco", cual: b.dataset.hueco })));
+  $("diagonal").onclick = () => (est().puntos.length < 4 ? di("Con tres paredes no hace falta diagonal.") : elige({ tipo: "diagonal", a: null }));
+  $("altura").onclick = () => { eligiendo = null; const e = N.copia(est()); e.objetivo = { tipo: "altura" }; cambia(e, true); };
+  $("sentido").onclick = () => { const e = N.copia(est()); e.sentido = -e.sentido; if (e.ultima != null && e.objetivo && e.objetivo.tipo === "pared" && !e.objetivo.mano) e.objetivo = N.pendiente(e); cambia(e, true); };
+  $("escuadra").onclick = () => { const e = N.copia(est()); if (!e.puedeEscuadra) return di("Este croquis tiene paredes inclinadas, así que necesita diagonales."); e.escuadra = !e.escuadra; cambia(e); };
+  $("deshacer").onclick = () => { if (eligiendo) { eligiendo = null; return pinta(); } const v = atras.pop(); if (v) { const i = datos.findIndex((x) => x.id === v.id); datos[i] = { ...v, sentido: datos[i].sentido }; guarda(); pinta(); } };
+  $("mano").onclick = async () => { const e = est(); if (eligiendo || !e.objetivo) return di("Toca primero la pared que quieres medir."); const mm = await pregunta({ titulo: que(e, e.objetivo), texto: "Medida en metros", lee: N.leerMetros, si: "Poner" }); if (mm != null) entra(mm); };
+  $("redibujar").onclick = async () => { const e = est(); if (await pregunta({ titulo: "¿Dibujar otro croquis?", texto: "Se borran las medidas de esta estancia. No se puede deshacer.", si: "Borrar y dibujar" })) { datos[datos.indexOf(e)] = { id: e.id, nombre: e.nombre, creada: e.creada, puntos: [], medidas: [] }; atras = []; trazo = []; aMano = false; eligiendo = null; guarda(); pinta(); } };
+
+  function informe(e) {
+    const r = N.resultado(e), L = [`${e.nombre} · ${new Date().toLocaleDateString("es-ES")}`, ""];
+    r.largo.forEach((mm, i) => L.push(`Pared ${i + 1}: ${mm == null ? "sin medir" : metros(mm) + (r.calculadas.includes(i) ? " (calculada)" : "")}`));
+    L.push(`Altura: ${e.altura == null ? "sin medir" : metros(e.altura)}`);
+    e.huecos.forEach((h) => L.push(`${NOMBRE[h.tipo]} en pared ${h.pared + 1}: ${h.ancho == null ? "sin medir" : metros(h.ancho)} de ancho, ${h.alto == null ? "sin medir" : metros(h.alto)} de alto`));
+    e.diagonales.filter((d) => d.mm != null).forEach((d) => L.push(`Diagonal de la esquina ${d.a + 1} a la ${d.b + 1}: ${metros(d.mm)}`));
+    L.push(""); cuentas(r).forEach(([a, b]) => L.push(`${a}: ${b}`));
+    if (r.avisos.length) L.push("", "Por revisar:", ...r.avisos.map((x) => "- " + x));
+    return L.join("\n");
+  }
+  $("compartir").onclick = async () => {
+    const e = est(), texto = informe(e);
+    try { if (navigator.share) return await navigator.share({ title: e.nombre, text: texto }); } catch (x) { if (x.name === "AbortError") return; }
+    try { await navigator.clipboard.writeText(texto); di("Medidas copiadas. Pégalas donde quieras."); } catch (x) { di("No he podido compartir desde este navegador."); }
+  };
+  const cuentas = (r) => { const s = (v, u) => (v == null ? "—" : num(v, 2) + " " + u); return [["Suelo", s(r.suelo, "m²")], ["Techo", s(r.suelo, "m²")], ["Paredes sin huecos", s(r.paredes, "m²")], ["Perímetro", s(r.perimetro, "m")], ["Rodapié", s(r.rodapie, "m")]]; };
+
+  // ---------- Pantalla ----------
+  function pinta() {
+    const e = est();
+    $("lista").hidden = !!e; $("trabajo").hidden = !e; $("volver").hidden = !e; $("titulo").textContent = e ? e.nombre : "Medidor";
+    if (!e) return pintaLista();
+    $("dibujar").hidden = !!e.puntos.length; $("medir").hidden = !e.puntos.length;
+    if (!e.puntos.length) return pintaTrazo();
+    const r = N.resultado(e), o = eligiendo ? null : e.objetivo, todo = e.medidas.every((x) => x != null) && e.altura != null, listo = todo && r.suelo != null && r.paredes != null && r.rodapie != null;
+    pintaPlano(e, r, o);
+    $("toca").textContent = eligiendo ? (eligiendo.tipo === "hueco" ? `Toca la pared donde está ${eligiendo.cual === "paso" ? "el paso" : "la " + eligiendo.cual}` : eligiendo.a == null ? "Toca la primera esquina" : "Toca la esquina de enfrente") : o ? `Mide: ${que(e, o)}` : listo ? (r.avisos.length ? "Medida, pero mira los avisos" : "Estancia medida") : todo ? "Falta algo: mira los avisos" : "Toca la pared por la que empiezas";
+    $("ultima").textContent = e.dicho ? `Última: ${e.dicho}` : "";
+    $("sentido").textContent = e.sentido > 0 ? "Derecha →" : "← Izquierda";
+    $("deshacer").disabled = !atras.length && !eligiendo; $("mano").disabled = !o;
+    $("escuadra").setAttribute("aria-checked", String(e.escuadra)); $("escuadra").textContent = e.escuadra ? "A escuadra: sí" : "A escuadra: no";
+    const lis = (id, xs) => $(id).replaceChildren(...xs);
+    const empezada = e.medidas.some((x) => x != null);
+    lis("avisos", empezada ? r.avisos.map((x) => Object.assign(document.createElement("li"), { textContent: x })) : []);
+    lis("cuentas", empezada ? cuentas(r).flatMap(([a, b]) => [Object.assign(document.createElement("dt"), { textContent: a }), Object.assign(document.createElement("dd"), { textContent: b })]) : []);
+    const quita = (texto, hacer, medir) => { const li = document.createElement("li"), b = document.createElement("button"); li.append(texto); if (medir) { const m = document.createElement("button"); m.textContent = "Medir"; m.className = "medir"; m.setAttribute("aria-label", "Medir " + texto); m.onclick = medir; li.append(m); } li.append(b); b.textContent = "Quitar"; b.setAttribute("aria-label", "Quitar " + texto); b.onclick = hacer; return li; };
+    const fuera = (lista, id) => () => { const c = N.copia(est()); c[lista] = c[lista].filter((x) => x.id !== id); if (c.objetivo && c.objetivo.id === id) c.objetivo = N.pendiente(c); cambia(c); };
+    const otra = (objetivo) => () => { eligiendo = null; const c = N.copia(est()); c.objetivo = objetivo; cambia(c, true); };
+    lis("huecos", e.huecos.map((h) => quita(`${NOMBRE[h.tipo]}, pared ${h.pared + 1}: ${h.ancho == null ? "?" : metros(h.ancho)} × ${h.alto == null ? "?" : metros(h.alto)}`, fuera("huecos", h.id), otra({ tipo: "hueco", id: h.id, campo: h.ancho != null && h.alto == null ? "alto" : "ancho", todo: true }))).concat(e.diagonales.map((d) => quita(`Diagonal ${d.a + 1}–${d.b + 1}: ${d.mm == null ? "?" : metros(d.mm)}`, fuera("diagonales", d.id), otra({ tipo: "diagonal", id: d.id })))));
+  }
+
+  function pintaLista() {
+    $("vacio").hidden = !!datos.length;
+    $("estancias").replaceChildren(...datos.slice().reverse().map((e) => {
+      const li = document.createElement("li"), a = document.createElement("button"), s = document.createElement("small"), b = document.createElement("button"), hechas = e.medidas.filter((x) => x != null).length;
+      const r = e.puntos.length ? N.resultado(e) : null;
+      s.textContent = !e.puntos.length ? "Sin croquis" : r.suelo != null ? `${num(r.suelo, 2)} m²${r.avisos.length ? " · por revisar" : ""}` : `${hechas} de ${e.medidas.length} paredes${hechas && r.avisos.length ? " · por revisar" : ""}`;
+      a.className = "abrir"; a.append(e.nombre, s); a.onclick = () => abre(e.id);
+      b.textContent = "Borrar"; b.setAttribute("aria-label", "Borrar " + e.nombre); b.onclick = async () => { if (await pregunta({ titulo: `¿Borrar ${e.nombre}?`, texto: "Se pierden su croquis y sus medidas. No se puede deshacer.", si: "Borrar" })) { datos = datos.filter((x) => x.id !== e.id); guarda(); pinta(); } };
+      li.append(a, b); return li;
+    }));
+  }
+
+  function pintaPlano(e, r, o) {
+    svg.replaceChildren();
+    const caja = svg.getBoundingClientRect(), base = r.puntos || e.puntos, xs = base.map((p) => p[0]), ys = base.map((p) => p[1]), x0 = Math.min(...xs), y0 = Math.min(...ys), w = Math.max(...xs) - x0, h = Math.max(...ys) - y0;
+    const M = Math.min(90, caja.width * 0.17, caja.height * 0.2), k = Math.max(0.0001, Math.min((caja.width - 2 * M) / w, (caja.height - 2 * M) / h)), dx = (caja.width - w * k) / 2, dy = (caja.height - h * k) / 2;
+    const P = base.map((p) => [(p[0] - x0) * k + dx, (p[1] - y0) * k + dy]), n = P.length, fuera = Math.sign(N.area2(P)) || 1;
+    enPantalla = P;
+    pon("polygon", { points: P.map((p) => p.join()).join(" "), class: "suelo" });
+    e.diagonales.forEach((d) => { const a = P[d.a], b = P[d.b], ya = o && o.tipo === "diagonal" && o.id === d.id; pon("line", { x1: a[0], y1: a[1], x2: b[0], y2: b[1], class: "diag" + (ya ? " ahora" : "") }); pon("text", { x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2, class: ya ? "ahora" : "dato" }, d.mm == null ? "?" : metros(d.mm)); });
+    P.forEach((a, i) => {
+      const b = P[(i + 1) % n], l = N.dist(a, b) || 1, u = [(b[0] - a[0]) / l, (b[1] - a[1]) / l], nx = u[1] * fuera, ny = -u[0] * fuera, ya = o && ((o.tipo === "pared" && o.i === i) || (o.tipo === "hueco" && e.huecos.some((x) => x.id === o.id && x.pared === i)));
+      const L = { x1: a[0], y1: a[1], x2: b[0], y2: b[1] };
+      pon("line", { ...L, class: "pared" + (r.calculadas.includes(i) ? " calculada" : e.medidas[i] != null ? " hecha" : "") + (ya ? " ahora" : "") });
+      const suyos = e.huecos.filter((x) => x.pared === i);
+      suyos.forEach((x, j) => { const c = (j + 1) / (suyos.length + 1), anc = Math.min(l / (suyos.length + 1) * 0.8, x.ancho != null && r.largo[i] ? l * x.ancho / r.largo[i] : 40), p = [a[0] + u[0] * l * c, a[1] + u[1] * l * c], H = { x1: p[0] - u[0] * anc / 2, y1: p[1] - u[1] * anc / 2, x2: p[0] + u[0] * anc / 2, y2: p[1] + u[1] * anc / 2 }; pon("line", { ...H, class: "hueco" }); if (x.tipo !== "paso") pon("line", { ...H, class: "huecoLinea" }); });
+      const m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], sep = 24 + Math.abs(nx) * 30;
+      pon("text", { x: m[0] + nx * sep, y: m[1] + ny * sep, class: ya ? "ahora" : "" }, r.largo[i] != null ? (r.calculadas.includes(i) ? "= " : "") + metros(r.largo[i]) : String(i + 1));
+      if (o && o.tipo === "pared" && o.i === i) { const q = [m[0] - nx * 22, m[1] - ny * 22], s = e.sentido, t = [q[0] + u[0] * 20 * s, q[1] + u[1] * 20 * s]; pon("path", { class: "flecha", d: `M${q[0] - u[0] * 20 * s} ${q[1] - u[1] * 20 * s}L${t[0]} ${t[1]}M${t[0] - u[0] * 9 * s - nx * 8} ${t[1] - u[1] * 9 * s - ny * 8}L${t[0]} ${t[1]}L${t[0] - u[0] * 9 * s + nx * 8} ${t[1] - u[1] * 9 * s + ny * 8}` }); }
+    });
+    if (eligiendo && eligiendo.tipo === "diagonal") P.forEach((p, i) => pon("circle", { cx: p[0], cy: p[1], r: 17, class: "esquina" + (eligiendo.a === i ? " elegida" : "") }));
+  }
+
+  new ResizeObserver(() => { if (est()) (est().puntos.length ? pinta : pintaTrazo)(); }).observe(svg);
+  toma(false);
+  window.__medidor = { entra, leica, puntos: () => enPantalla }; // para las pruebas
+})();
+</script>
+<script>if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js"); if (navigator.storage && navigator.storage.persist) navigator.storage.persist();</script>
+</body>
+</html>

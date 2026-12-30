@@ -1,0 +1,27 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Prueba del Leica</title>
+<style>body{font:19px/1.4 system-ui,Roboto,sans-serif;max-width:760px;margin:0 auto;padding:20px;background:#f3f5f1;color:#14211f}button,a.b{display:block;width:100%;font:600 21px system-ui,Roboto;padding:16px;border:0;border-radius:12px;background:#0c6b58;color:#fff;margin:12px 0;box-sizing:border-box;text-align:center;text-decoration:none}button.s{background:#fff;color:#14211f;border:1px solid #cbd3cd}#e{font-size:24px;font-weight:700;min-height:2.8em}#n{font-size:34px;font-weight:700;color:#c2480c}li{font:14px ui-monospace,monospace;word-break:break-all;margin:4px 0}ul{padding:0;list-style:none}</style></head>
+<body><h1>Prueba del Leica</h1><p id="e" role="status">Enciende el Leica, pulsa el botón y elige el DISTO.</p><p id="n"></p><button id="b">Conectar Leica</button><button id="c" class="s">Compartir lo que ha llegado</button><ul id="l"></ul>
+<script>
+const S="3ab10100-f831-4395-b29d-570977d5bf94",$=i=>document.getElementById(i),todo=[],espera=ms=>new Promise(r=>setTimeout(r,ms));
+const hex=v=>[...new Uint8Array(v.buffer,v.byteOffset,v.byteLength)].map(x=>x.toString(16).padStart(2,"0")).join(" ");
+const di=t=>{t=new Date().toLocaleTimeString("es-ES")+" "+t;todo.push(t);const li=document.createElement("li");li.textContent=t;$("l").prepend(li)},dice=t=>$("e").textContent=t;
+function posibles(v){const s=[];for(let i=0;i+4<=v.byteLength;i++){const f=v.getFloat32(i,true),u=v.getUint32(i,true);if(f>=.03&&f<=200)s.push(f.toFixed(4)+" m (f"+i+")");if(u>=300&&u<=2e6)s.push(u+" (u"+i+")")}return s}
+let oye=false,avisos=0,ocupado=false;
+$("b").onclick=async()=>{if(ocupado)return;ocupado=true;oye=false;let paso="elegir";try{
+ if(!navigator.bluetooth)throw new Error("este navegador no tiene Bluetooth; ábrelo con Chrome");
+ const d=await navigator.bluetooth.requestDevice({filters:[{namePrefix:"DISTO"}],optionalServices:[S]});di("aparato "+d.name);
+ d.addEventListener("gattserverdisconnected",()=>{di("desconectado");if(oye){oye=false;dice("Se ha desconectado. Enciéndelo y pulsa otra vez.")}});
+ let bien=false,cs;
+ for(let k=0;k<4&&!bien;k++){dice(k?"Emparejando… Si la tablet pregunta, pulsa «Vincular».":"Conectando…");
+  try{paso="conectar";if(!d.gatt.connected)await d.gatt.connect();paso="servicio";const s=await d.gatt.getPrimaryService(S);paso="canales";cs=await s.getCharacteristics();paso="permiso";const p=cs.find(c=>c.properties.read);if(p)di("lee "+p.uuid.slice(0,8)+": "+hex(await p.readValue()));bien=true}
+  catch(x){di("intento "+(k+1)+" "+paso+": "+x.name+" "+x.message);await espera(4000)}}
+ if(!bien)throw new Error("no deja entrar");
+ let abiertos=0;
+ for(const c of cs){const u=c.uuid.slice(0,8),p=c.properties;
+  if(p.notify||p.indicate)try{c.addEventListener("characteristicvaluechanged",ev=>{const v=ev.target.value,x=posibles(v);di("AVISA "+u+": "+hex(v)+(x.length?"  → "+x.join(", "):""));if(oye){avisos++;const f=x.find(y=>y.includes("(f"));if(f)$("n").textContent=f.split(" m")[0].replace(".",",")+" m";dice("Han llegado datos. ¿Es este el número del medidor?")}});await c.startNotifications();abiertos++;di("oye "+u)}catch(x){di("oye "+u+" falla: "+x.name+" "+x.message)}
+  if(p.read)try{di("lee "+u+": "+hex(await c.readValue()))}catch(x){di("lee "+u+" falla: "+x.name)}}
+ if(!abiertos||!d.gatt.connected)throw new Error("conecta, pero no deja escuchar");
+ oye=true;dice("Conectado. Dispara tres veces a sitios distintos.");
+}catch(x){di("FALLO en "+paso+": "+x.name+" "+x.message);dice(x.name==="NotFoundError"?"No has elegido ningún medidor.":"No ha podido conectar. Pulsa «Compartir lo que ha llegado».")}finally{ocupado=false}};
+$("c").onclick=async()=>{const t=todo.join("\n")||"nada todavía";try{if(navigator.share){await navigator.share({title:"Prueba del Leica",text:t});return}}catch(x){if(x.name==="AbortError")return}try{await navigator.clipboard.writeText(t);dice("Copiado. Pégalo en un mensaje.")}catch(x){dice("No he podido compartir. Haz una foto de la pantalla.")}};
+</script></body></html>
